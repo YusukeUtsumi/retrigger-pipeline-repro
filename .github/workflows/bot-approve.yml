@@ -1,0 +1,34 @@
+# REPRO-ONLY helper (not part of the gVisor original).
+#
+# Lets github-actions[bot] — an identity with no maintainer role in this
+# repo (author_association NONE) — approve the PR's current head, standing
+# in for an arbitrary external approver. Triggered by a `/approve-head`
+# comment on the PR.
+name: Bot approve head (repro-only)
+
+"on":
+  issue_comment:
+    types: [created]
+
+jobs:
+  approve:
+    if: >-
+      github.event.issue.pull_request &&
+      contains(github.event.comment.body, '/approve-head')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+    - name: Approve current PR head as github-actions[bot]
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.issue.number }}
+      run: |
+        head_sha="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq .head.sha)"
+        echo "Approving head ${head_sha} of PR #${PR_NUMBER}"
+        gh api --method POST "repos/${REPO}/pulls/${PR_NUMBER}/reviews" \
+          -f commit_id="${head_sha}" \
+          -f event="APPROVE" \
+          -f body="repro: bot approval of current head (non-maintainer approver stand-in)"
