@@ -1,2 +1,3 @@
 repro target file
 line 0
+line 1
